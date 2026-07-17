@@ -27,6 +27,11 @@ type BikePath = {
   length: string;
 };
 
+type PickedPoint = {
+  lat: number;
+  lng: number;
+};
+
 const STATIONS_BASE: Station[] = [
   { id: 1, name: "Соборная площадь", address: "пл. Соборная, 1 • центр", lat: 52.6119, lng: 39.5977, types: { velo: 6, evelo: 3, kick: 8, escooter: 15 }, status: "active" },
   { id: 2, name: "Петровский проезд", address: "Драматический театр • фонтаны", lat: 52.6089, lng: 39.5992, types: { velo: 2, evelo: 5, kick: 14, escooter: 22 }, status: "active" },
@@ -148,6 +153,49 @@ const BIKE_PATHS: BikePath[] = [
   },
 ];
 
+const DRAWN_BIKE_PATHS: BikePath[] = [
+  {
+    id: 1,
+    name: "Новая велодорожка",
+    coords: [
+      [52.609868, 39.601818],
+      [52.615776, 39.612402],
+    ],
+    kind: "main",
+    length: "0.96 км",
+  },
+  {
+    id: 2,
+    name: "Велодорожка 2",
+    coords: [
+      [52.617551, 39.595413],
+      [52.617104, 39.588209],
+    ],
+    kind: "main",
+    length: "0.49 км",
+  },
+  {
+    id: 3,
+    name: "Велодорожка 3",
+    coords: [
+      [52.622757, 39.567459],
+      [52.622207, 39.556763],
+    ],
+    kind: "main",
+    length: "0.73 км",
+  },
+  {
+    id: 4,
+    name: "Велодорожка 4",
+    coords: [
+      [52.602305, 39.61259],
+      [52.606337, 39.617751],
+    ],
+    kind: "main",
+    length: "0.57 км",
+  },
+];
+
 type FilterState = {
   velo: boolean;
   evelo: boolean;
@@ -164,8 +212,10 @@ export default function App() {
   const [mapStyle, setMapStyle] = useState<"light" | "sat" >("light");
   const [routeActive, setRouteActive] = useState(false);
   const [mobileSheet, setMobileSheet] = useState<"list" | "map">("map");
+  const [pickedPoint, setPickedPoint] = useState<PickedPoint | null>(null);
 
   const selectedStation = useMemo(() => stations.find(s => s.id === selectedId) || null, [stations, selectedId]);
+  const pickedPointSnippet = pickedPoint ? `[${pickedPoint.lat.toFixed(6)}, ${pickedPoint.lng.toFixed(6)}]` : "";
 
   const getFilteredCount = (s: Station) => {
     let c = 0;
@@ -236,6 +286,11 @@ export default function App() {
         .marker-pin .dot.active { background:#00D166; } 
         .marker-pin .dot.busy { background:#FFB800; }
         .marker-pin .dot.empty { background:#EF4444; }
+        .picked-point-marker {
+          width:20px;height:20px;border-radius:50%;
+          background:#D6FF57;border:3px solid #0A0A0A;
+          box-shadow:0 0 0 4px rgba(255,255,255,.92), 0 8px 22px rgba(0,0,0,.28);
+        }
         .leaflet-container { font-family: Inter, sans-serif; }
       `}</style>
 
@@ -308,7 +363,7 @@ export default function App() {
                 <div className="text-[10px] font-bold tracking-widest text-zinc-500 mt-1 uppercase">Вело</div>
               </div>
               <div className="bg-[#D6FF57] border border-black/10 rounded-[14px] p-2.5">
-                <div className="text-[20px] font-black leading-none text-black">{BIKE_PATHS.length}</div>
+                <div className="text-[20px] font-black leading-none text-black">{DRAWN_BIKE_PATHS.length}</div>
                 <div className="text-[10px] font-bold tracking-widest text-black/60 mt-1 uppercase">Трасс</div>
               </div>
             </div>
@@ -410,10 +465,12 @@ export default function App() {
           <MapView 
             stations={filteredStations}
             allStations={stations}
-            paths={BIKE_PATHS}
+            paths={DRAWN_BIKE_PATHS}
             showPaths={showPaths}
             selectedId={selectedId}
-            onSelect={(id)=>setSelectedId(id)}
+            onSelect={(id)=>{setSelectedId(id); setPickedPoint(null);}}
+            pickedPoint={pickedPoint}
+            onPickPoint={(point)=>{setPickedPoint(point); setSelectedId(null);}}
             mapStyle={mapStyle}
             routeActive={routeActive}
             getFilteredCount={getFilteredCount}
@@ -457,6 +514,26 @@ export default function App() {
               <span className="text-[10px] text-zinc-500 font-medium border-l border-black/10 pl-3 ml-1">Дорожки примерные • ~12.6 км</span>
             </div>
           </div>
+
+          {/* Picked map point */}
+          {pickedPoint && (
+            <div className="absolute bottom-3 left-3 right-3 lg:left-auto lg:right-3 lg:bottom-3 lg:w-[360px] z-[620] bg-white rounded-[18px] shadow-[0_16px_48px_rgba(0,0,0,0.18)] border border-black/5 overflow-hidden animate-in slide-in-from-bottom-2 duration-300">
+              <div className="h-1.5 w-full bg-[#D6FF57]" />
+              <div className="p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="font-black text-[16px] leading-tight tracking-tight">Map point</h3>
+                    <p className="text-[12px] text-zinc-500 font-medium mt-1">lat {pickedPoint.lat.toFixed(6)} / lng {pickedPoint.lng.toFixed(6)}</p>
+                  </div>
+                  <button onClick={()=>setPickedPoint(null)} className="w-8 h-8 rounded-full bg-[#F6F5F1] hover:bg-black hover:text-white transition flex items-center justify-center">×</button>
+                </div>
+                <div className="mt-3 flex items-center gap-2">
+                  <code className="min-w-0 flex-1 bg-[#F6F5F1] border border-black/5 rounded-[10px] px-3 py-2 text-[12px] font-mono font-bold text-zinc-800 overflow-x-auto whitespace-nowrap">{pickedPointSnippet}</code>
+                  <button onClick={()=>void navigator.clipboard?.writeText(pickedPointSnippet)} className="h-9 px-3 rounded-[10px] bg-[#0A0A0A] text-white text-[11px] font-black hover:bg-black transition">COPY</button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Selected Station Card */}
           {selectedStation && (
@@ -531,13 +608,15 @@ export default function App() {
   );
 }
 
-function MapView({ stations, allStations, paths, showPaths, selectedId, onSelect, mapStyle, routeActive, getFilteredCount }: {
+function MapView({ stations, allStations, paths, showPaths, selectedId, onSelect, pickedPoint, onPickPoint, mapStyle, routeActive, getFilteredCount }: {
   stations: Station[],
   allStations: Station[],
   paths: BikePath[],
   showPaths: boolean,
   selectedId: number | null,
   onSelect: (id:number)=>void,
+  pickedPoint: PickedPoint | null,
+  onPickPoint: (point: PickedPoint)=>void,
   mapStyle: "light" | "sat",
   routeActive: boolean,
   getFilteredCount: (s:Station)=>number
@@ -547,6 +626,7 @@ function MapView({ stations, allStations, paths, showPaths, selectedId, onSelect
   const tileRef = useRef<L.TileLayer | null>(null);
   const pathsGroupRef = useRef<L.LayerGroup | null>(null);
   const markersGroupRef = useRef<L.LayerGroup | null>(null);
+  const pickedMarkerRef = useRef<L.Marker | null>(null);
   const routeRef = useRef<L.Polyline | null>(null);
 
   // init map
@@ -638,11 +718,55 @@ function MapView({ stations, allStations, paths, showPaths, selectedId, onSelect
       });
 
       const marker = L.marker([st.lat, st.lng], { icon }).addTo(markersGroupRef.current!);
-      marker.on("click", () => onSelect(st.id));
+      marker.on("click", (event) => {
+        L.DomEvent.stopPropagation(event);
+        onSelect(st.id);
+      });
       // tooltip on hover
       marker.bindTooltip(`${st.name}<br><span style="opacity:.7">${total} свободно</span>`, { direction: "top", offset: [0,-18] });
     });
   }, [stations, selectedId, getFilteredCount, onSelect]);
+
+  // picked map point
+  useEffect(() => {
+    if (!mapRef.current) return;
+    const map = mapRef.current;
+    const handleClick = (event: L.LeafletMouseEvent) => {
+      onPickPoint({
+        lat: event.latlng.lat,
+        lng: event.latlng.lng,
+      });
+    };
+
+    map.on("click", handleClick);
+
+    return () => {
+      map.off("click", handleClick);
+    };
+  }, [onPickPoint]);
+
+  useEffect(() => {
+    if (!mapRef.current) return;
+
+    if (pickedMarkerRef.current) {
+      pickedMarkerRef.current.remove();
+      pickedMarkerRef.current = null;
+    }
+
+    if (!pickedPoint) return;
+
+    const icon = L.divIcon({
+      className: "",
+      html: `<div class="picked-point-marker"></div>`,
+      iconSize: [20,20],
+      iconAnchor: [10,10],
+    });
+
+    pickedMarkerRef.current = L.marker([pickedPoint.lat, pickedPoint.lng], {
+      icon,
+      interactive: false,
+    }).addTo(mapRef.current);
+  }, [pickedPoint]);
 
   // fly to selected
   useEffect(() => {
